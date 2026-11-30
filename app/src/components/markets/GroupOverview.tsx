@@ -9,6 +9,7 @@ import type { Group } from '@/lib/peridot/types';
 import { Badge, Meter, Skeleton, EmptyState } from '@/components/ui/primitives';
 import { fmtCompact, fmtPct } from '@/components/ui/format';
 import { GroupAvatar } from '@/components/groups/GroupAvatar';
+import { withoutBlockedMarkets } from '@/lib/peridot/blocked';
 
 export interface GroupSummary { group: Group; markets: MarketSummary[] | null; error?: string }
 
@@ -20,8 +21,10 @@ export function useGroupSummaries() {
   const [error, setError] = useState('');
   useEffect(() => {
     let alive = true;
-    listGroups().then(list => {
+    listGroups().then(raw => {
       if (!alive) return;
+      // Discontinued markets (lib/peridot/blocked.ts) are not listed or read for overview cards and counts.
+      const list = raw.map(withoutBlockedMarkets);
       setGroups(list.map(group => ({ group, markets: null })));
       setLoading(false);
       list.forEach(group => {

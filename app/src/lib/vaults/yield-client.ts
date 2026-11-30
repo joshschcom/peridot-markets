@@ -7,6 +7,7 @@ import { readContract } from '@/lib/peridot/rpc';
 import { scAddress, scI128, scMap, scU32 } from '@/lib/peridot/factory';
 import { aquariusRewardApr, blendRates, continuousApy, rayToFraction, sharePrice, sharePriceDriftApy, spotPrice, type YieldQuote } from './apy';
 import { defaultDefindexVault } from './defindex-defaults';
+import { isBlockedYieldVault } from '@/lib/peridot/blocked';
 import { ZENEX_ADDRESSES } from './kinds/zenex';
 import type { AppNetwork, VaultId } from './registry';
 
@@ -68,6 +69,8 @@ export async function quoteBlend(token: string): Promise<YieldQuote> {
 }
 
 export async function quoteDefindex(token: string, vault?: string): Promise<YieldQuote> {
+  // A blocked vault (lib/peridot/blocked.ts) is never read, even when passed explicitly, e.g. from a restored draft.
+  if (isBlockedYieldVault(vault)) return na('n/a', 'This DeFindex vault is discontinued and no longer offered.');
   if (network.useMocks) return na('n/a', 'Demo mode: no chain reads.');
   const d = vault ? { vault, token } : defaultDefindexVault(network.name, token);
   if (!d) return na('n/a', 'No DeFindex vault for this token.');

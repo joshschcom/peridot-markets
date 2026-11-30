@@ -33,7 +33,7 @@ export default function VaultsPage() {
       <div style={{ minWidth: 0 }}>
         <p className="eyebrow">Vaults</p>
         <h1 className="vault-title">Where a market earns yield <Badge tone={network.name === 'mainnet' && !network.useMocks ? 'success' : 'info'}>{netLabel}</Badge></h1>
-        <p className="lead">Every yield venue a Peridot market can route into, with its rate, and a vault factory: design your own Aquarius ladder vault, Zenex perps vault (USDC, async withdrawals) or XOXNO lending vault, tune it, deploy it from this page, and attach it to a market once Peridot allow-lists it. Blend and the fixed DeFindex vaults (XLM, USDC, EURC) need no vault of your own.</p>
+        <p className="lead">Every yield venue a Peridot market can route into, with its rate, and a vault factory: design your own Aquarius ladder vault, Zenex perps vault (USDC, async withdrawals) or XOXNO lending vault, tune it, deploy it from this page, and attach it to a market once Peridot allow-lists it. Blend and the fixed DeFindex vaults (USDC, EURC) need no vault of your own.</p>
       </div>
     </div>
 

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StrKey } from '@stellar/stellar-sdk';
 import { CheckCircle2, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { isYieldVaultAllowed } from '@/lib/peridot/factory';
+import { isBlockedYieldVault } from '@/lib/peridot/blocked';
 import { readContract } from '@/lib/peridot/rpc';
 import { getDeployments, network } from '@/lib/peridot/network';
 import { useWallet } from '@/lib/peridot/wallet';
@@ -91,6 +92,8 @@ export default function VaultStep({ id, value, onChange, disabled }: VaultStepPr
   useEffect(() => {
     const address = value.routeAddress;
     if (!StrKey.isValidContract(address) || venue === 'blend' || venue === 'idle') { setCheck(null); return; }
+    // Never simulate against a blocked vault (lib/peridot/blocked.ts), e.g. one carried by a restored draft.
+    if (isBlockedYieldVault(address)) { setCheck({ address, error: 'This vault is discontinued and no longer offered.' }); return; }
     if (network.useMocks) { setCheck({ address, name: 'Demo vault (no simulation)', symbol: '', asset: value.token, active: true, kind: option.kind }); return; }
     let c = false; setCheck(null);
     (async () => {

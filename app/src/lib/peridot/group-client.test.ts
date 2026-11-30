@@ -92,3 +92,15 @@ test('reward-bearing supply requires entry before changing a balance',async()=>{
  await assert.rejects(c.lend(group,c.usdc,'Supply','1',c.signer),/Enable this market before supplying/);
  assert.equal(c.mockAccount(group,c.usdc.address,c.signer.address).supplied,'0');
 });
+
+test('a discontinued market refuses supply, borrow and enable collateral before any demo mutation; exits stay allowed',async()=>{
+  const c=await load();
+  const {BLOCKED_MARKETS}=await import('./blocked');
+  const blocked={...c.xlm,address:BLOCKED_MARKETS[0].market};
+  for(const action of ['Supply','Borrow','Enable collateral'] as const){
+    await assert.rejects(c.lend(c.group,blocked,action,'1',c.signer),/discontinued/,action);
+    assert.deepEqual(c.mockAccount(c.group,blocked.address,c.signer.address),{supplied:'0',debt:'0',entered:false},action);
+  }
+  await c.lend(c.group,blocked,'Repay','',c.signer,undefined,true);
+  await c.lend(c.group,blocked,'Withdraw','',c.signer,undefined,true);
+});

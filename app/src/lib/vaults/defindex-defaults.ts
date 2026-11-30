@@ -20,6 +20,7 @@
  *
  * Testnet has no DeFindex deployment in the manifest, so the map is empty there and the option is disabled. */
 import type { AppNetwork } from './registry';
+import { isBlockedYieldVault } from '@/lib/peridot/blocked';
 
 export type DefindexSymbol = 'XLM' | 'USDC' | 'EURC';
 export interface DefindexDefault {
@@ -42,22 +43,37 @@ export const DEFINDEX_DEFAULTS: Record<AppNetwork, readonly DefindexDefault[]> =
 
 export const DEFINDEX_SYMBOLS: readonly DefindexSymbol[] = ['XLM', 'USDC', 'EURC'];
 
-/** The default vault for a token contract on a network, or undefined when the token has no canonical DeFindex vault. */
+/** Defaults the app may offer: DEFINDEX_DEFAULTS keeps its history, and vaults on the app blocklist
+ * (lib/peridot/blocked.ts, e.g. the discontinued Peridot XLM vault) are filtered out here. */
+export function offeredDefindexDefaults(net: AppNetwork): readonly DefindexDefault[] {
+  return DEFINDEX_DEFAULTS[net].filter(d => !isBlockedYieldVault(d.vault));
+}
+
+/** The default vault for a token contract on a network, or undefined when the token has no canonical DeFindex vault
+ * or its vault is blocked. */
 export function defaultDefindexVault(net: AppNetwork, token: string): DefindexDefault | undefined {
-  return DEFINDEX_DEFAULTS[net].find(d => d.token === token);
+  return offeredDefindexDefaults(net).find(d => d.token === token);
 }
 
 /** Lookup by symbol, for copy and manifests keyed by symbol. Case-insensitive. */
 export function defaultDefindexVaultBySymbol(net: AppNetwork, symbol: string): DefindexDefault | undefined {
   const s = symbol.toUpperCase();
-  return DEFINDEX_DEFAULTS[net].find(d => d.symbol === s);
+  return offeredDefindexDefaults(net).find(d => d.symbol === s);
+}
+
+/** "XLM, USDC and EURC" style list of the offered symbols, for copy. */
+function offeredSymbols(net: AppNetwork): string {
+  const s = offeredDefindexDefaults(net).map(d => d.symbol);
+  return s.length > 1 ? `${s.slice(0, -1).join(', ')} and ${s[s.length - 1]}` : s.join('');
 }
 
 /** Why the DeFindex option is disabled for a token, or null when it is available. */
 export function defindexUnavailableReason(net: AppNetwork, token: string, symbol?: string): string | null {
   if (DEFINDEX_DEFAULTS[net].length === 0) return `No DeFindex vault is deployed on ${net}. DeFindex vaults are mainnet only.`;
-  if (!token) return 'Verify a token first. DeFindex vaults exist for XLM, USDC and EURC.';
+  if (!token) return `Verify a token first. DeFindex vaults exist for ${offeredSymbols(net)}.`;
   if (defaultDefindexVault(net, token)) return null;
+  const known = DEFINDEX_DEFAULTS[net].find(d => d.token === token);
+  if (known) return `The Peridot ${known.symbol} DeFindex vault is discontinued and no longer offered. Choose Keep in Peridot or another venue.`;
   const label = symbol ? symbol : 'This token';
-  return `${label} has no Peridot DeFindex vault. DeFindex is available for XLM, USDC and EURC only.`;
+  return `${label} has no Peridot DeFindex vault. DeFindex is available for ${offeredSymbols(net)} only.`;
 }

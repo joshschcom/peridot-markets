@@ -6,6 +6,7 @@ import { coverageFrom, type FeedCoverage } from '@/lib/vaults/price-sources';
 import { loadOracleSnapshots } from '@/lib/vaults/token-intake-client';
 import { mergeAssets, type CatalogAsset, type ExtraAsset } from '@/lib/vaults/assets';
 import { useAquariusPools } from './useAquariusPools';
+import { isBlockedYieldVault } from '@/lib/peridot/blocked';
 
 /** Every asset a user can pick, deduplicated by contract id: known network assets, Aquarius pool tokens, launchpad tokens.
  * Known assets render immediately; pools and launchpad tokens attach when they arrive. */
@@ -31,7 +32,8 @@ export function useAssetCatalog(): { assets: CatalogAsset[]; loading: boolean; n
   }, []);
   const assets = useMemo(() => {
     let vaultKeys: string[] = [];
-    try { const d = getDeployments().external?.defindex_vaults; if (d && typeof d === 'object') vaultKeys = Object.keys(d); } catch { /* no manifest */ }
+    // Manifest entries whose vault is on the app blocklist (lib/peridot/blocked.ts) do not earn a "Vault available" badge.
+    try { const d = getDeployments().external?.defindex_vaults; if (d && typeof d === 'object') vaultKeys = Object.entries(d as Record<string, unknown>).filter(([, v]) => typeof v !== 'string' || !isBlockedYieldVault(v)).map(([k]) => k); } catch { /* no manifest */ }
     if (network.useMocks) {
       const state = readMockState();
       const demo: ExtraAsset[] = Object.entries(MOCK_CUSTOM_TOKENS).map(([address, t]) => ({ address, symbol: t.symbol, name: t.name, decimals: t.decimals, origin: 'demo' }));

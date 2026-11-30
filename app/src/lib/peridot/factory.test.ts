@@ -84,3 +84,11 @@ test('only the selected network native SAC is displayed as XLM',async()=>{
  assert.equal(canonicalTokenSymbol(MOCK_USDC,'USDC'),'USDC');
  assert.deepEqual(await readTokenMetadata(native,async(_contract,method)=>method==='symbol'?'native':7),{symbol:'XLM',decimals:7});
 });
+
+test('a blocked DeFindex vault is rejected before any read of it',async()=>{
+ const {BLOCKED_YIELD_VAULTS}=await import('./blocked');
+ const calls:Array<{method:string;args:xdr.ScVal[]}>=[];
+ const route:YieldRoute={tag:'Defindex',values:[{vault:BLOCKED_YIELD_VAULTS[0]}]};
+ await assert.rejects(validateYieldVenue(MOCK_USDC,route,async(contract,method,args=[])=>{calls.push({method,args});throw new Error(`unexpected read ${contract} ${method}`);}),/discontinued/);
+ assert.deepEqual(calls,[]);
+});

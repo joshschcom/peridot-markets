@@ -7,6 +7,7 @@ import { parseAmount } from './amount';
 import { canonicalTokenSymbol, getTokenMetadata } from './factory';
 import { readMockState, mutateMockState, writeMockEvent } from './mock';
 import type { Group, MarketConfig, PriceCheck, VaultState } from './types';
+import { isActionAllowed, isBlockedYieldVault } from './blocked';
 
 export type Signer = { address: string; signTransaction: (xdr: string) => Promise<string> };
 export type Progress = { status: 'simulating'|'signing'|'submitting'|'confirming'|'success'|'unknown'|'error'; hash?: string; message?: string };
@@ -75,7 +76,9 @@ export async function readMarket(group: Group, market: string, config: MarketCon
   if(config.yield_route.tag!=='None') {
     try {
       const vaultId=await readContract<string|undefined>(market,'get_boosted_vault',[]);
-      if(vaultId && config.yield_route.tag!=='Defindex') vault=await readContract<VaultState>(vaultId,'get_state',[]);
+      // Never read a blocked vault directly (lib/peridot/blocked.ts); the market view shows no strategy details.
+      if(isBlockedYieldVault(vaultId)) vaultError='The yield vault for this market is discontinued.';
+      else if(vaultId && config.yield_route.tag!=='Defindex') vault=await readContract<VaultState>(vaultId,'get_state',[]);
       else if(vaultId) {
         const shares=await readContract<bigint>(vaultId,'balance',[addr(market)]);
         const amounts=await readContract<bigint[]>(vaultId,'get_asset_amounts_per_shares',[nativeToScVal(shares,{type:'i128'})]);
@@ -107,6 +110,7 @@ export async function readMarketSummary(group:Group,market:string,config:MarketC
 }
 export type LendingAction='Supply'|'Withdraw'|'Borrow'|'Repay'|'Enable collateral';
 export async function lend(group:Group,market:MarketView,action:LendingAction,amount:string,signer:Signer,onProgress?:(p:Progress)=>void,all=false) {
+  if(!isActionAllowed(market.address,action))throw new Error(`The ${market.token.symbol} market is discontinued. Only withdraw and repay are available.`);
   if(market.needsTrustline&&action!=='Enable collateral')throw new Error(`Add a ${market.token.symbol} trustline with your wallet before receiving or using this asset, then refresh balances.`);
   const units=action==='Enable collateral'||(all&&(action==='Withdraw'||action==='Repay'))?0n:parseAmount(amount,market.token.decimals);
   if(action!=='Enable collateral' && units<=0n && !all) throw new Error('Enter an amount greater than zero.');

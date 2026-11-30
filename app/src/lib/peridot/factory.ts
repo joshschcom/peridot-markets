@@ -3,6 +3,7 @@ import type { Group, MarketConfig, RateModel, PriceConfig, YieldRoute } from './
 import { getDeployments, network } from './network';
 import { readContract, readContractRaw, submitContract, type Signer, type TxProgress } from './rpc';
 import { readMockState } from './mock';
+import { isBlockedYieldVault } from './blocked';
 export const scAddress=(value:string)=>new Address(value).toScVal();
 export const scU32=(value:number)=>nativeToScVal(value,{type:'u32'});
 export const scU128=(value:bigint)=>nativeToScVal(value,{type:'u128'});
@@ -124,6 +125,7 @@ export async function validateYieldVenue(token:string,route:YieldRoute,read:(con
  if(route.tag==='None')return;
  if(route.tag==='Defindex'){
   const vault=route.values[0].vault;
+  if(isBlockedYieldVault(vault))throw new Error('This yield vault is discontinued and can no longer be attached.');
   const [assets,amounts]=await Promise.all([read(vault,'get_assets'),read(vault,'get_asset_amounts_per_shares',[scI128(0n)])]);
   if(assets.type!=='scvVec'||!assets.vec||assets.vec.length!==1)throw new Error('DeFindex must manage exactly one underlying asset.');
   const asset=yieldStruct(assets.vec[0],{address:'scvAddress',strategies:'scvVec'});
@@ -152,6 +154,8 @@ export async function validateYieldRoute(token:string,route:YieldRoute):Promise<
  if(route.tag==='None')return;
  if(!StrKey.isValidContract(token))throw new Error('Enter a valid market token before configuring yield.');
  const vault=route.tag==='Defindex'?route.values[0].vault:route.tag==='Blend'?route.values[0].fee_vault:'';
+ // App blocklist first, so a discontinued vault is never simulated against (lib/peridot/blocked.ts).
+ if(isBlockedYieldVault(vault))throw new Error('This yield vault is discontinued and can no longer be attached.');
  if(!vault||!await isYieldVaultAllowed(vault))throw new Error('The yield vault is not approved by this factory.');
  if(network.useMocks)return; // Demo venues do not claim a live partner configuration.
  await validateYieldVenue(token,route,readContractRaw);
